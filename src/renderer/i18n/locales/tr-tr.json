@@ -1588,6 +1588,8 @@
   "error.originalError": "Özgün Hata",
   "error.originalMessage": "Özgün Mesaj",
   "error.parameter": "Parametre",
+  "error.pi_session_identity_ambiguous": "Work içinde yeni bir görev başlatın; Pi bu oturumu açamıyor.",
+  "error.pi_session_identity_ambiguous_detail": "Bu Pi oturum kimliğiyle eşleşen birden fazla yol var. Pi bunlardan birini otomatik olarak seçmeyecek.",
   "error.prompt": "İstem",
   "error.provider": "Sağlayıcı",
   "error.providerId": "Sağlayıcı Kimliği",

@@ -1588,6 +1588,8 @@
   "error.originalError": "Исходная ошибка",
   "error.originalMessage": "исходное сообщение",
   "error.parameter": "параметр",
+  "error.pi_session_identity_ambiguous": "Начните новую задачу в Work; Pi не может открыть этот сеанс.",
+  "error.pi_session_identity_ambiguous_detail": "Этому идентификатору сеанса Pi соответствуют несколько путей. Pi не будет выбирать один из них автоматически.",
   "error.prompt": "Промпт",
   "error.provider": "провайдер",
   "error.providerId": "ID провайдера",
