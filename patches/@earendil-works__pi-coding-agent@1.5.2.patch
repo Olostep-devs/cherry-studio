@@ -1,5 +1,5 @@
 diff --git a/dist/core/agent-session.d.ts b/dist/core/agent-session.d.ts
-index 8b6a584..cbaf3e4 100644
+index 8b6a584..2c86f0f 100644
 --- a/dist/core/agent-session.d.ts
 +++ b/dist/core/agent-session.d.ts
 @@ -11,15 +11,15 @@
@@ -83,7 +83,23 @@ index 8b6a584..cbaf3e4 100644
      /** Context-only custom messages queued during a run, flushed once the current turn's tool results are in. */
      private _pendingCustomMessages;
      private _compactionAbortController;
-@@ -575,10 +597,15 @@ export declare class AgentSession {
+@@ -438,10 +460,15 @@ export declare class AgentSession {
+     /**
+      * Get all configured tools with name, description, parameter schema, prompt guidelines, and source metadata.
+      */
+     getAllTools(): ToolInfo[];
+     getToolDefinition(name: string): ToolDefinition | undefined;
++    /**
++     * Map every active tool before it is declared to the model and executed, and re-apply the current loadout.
++     * The transform must keep the tool's name and should return the same object for the same tool.
++     */
++    setToolTransform(transform: ((tool: AgentTool) => AgentTool) | undefined): void;
+     /**
+      * Set active tools by name.
+      * Only tools in the registry can be enabled. Unknown and hidden tool names are ignored.
+      * Also rebuilds the system prompt to reflect the new tool set.
+      * Changes take effect on the next agent turn.
+@@ -575,10 +602,15 @@ export declare class AgentSession {
      private _preparePrompt;
      /**
       * Try to execute an extension command. Returns true if command was found and executed.
@@ -99,7 +115,7 @@ index 8b6a584..cbaf3e4 100644
       * Returns the expanded text, or the original text if not a skill command or skill not found.
       * Emits errors via extension runner if file read fails.
       */
-@@ -591,34 +618,31 @@ export declare class AgentSession {
+@@ -591,34 +623,31 @@ export declare class AgentSession {
       * Expands skill commands and prompt templates. Errors on extension commands.
       * @param images Optional image attachments to include with the message
       * @param options Input source; defaults to interactive
@@ -137,7 +153,7 @@ index 8b6a584..cbaf3e4 100644
       */
      private _throwIfExtensionCommand;
      /**
-@@ -631,14 +655,16 @@ export declare class AgentSession {
+@@ -631,14 +660,16 @@ export declare class AgentSession {
       * - Not streaming + no trigger: appends to state/session, no turn
       *
       * @param message Custom message with customType, content, display, details
@@ -155,7 +171,7 @@ index 8b6a584..cbaf3e4 100644
       * Append custom messages queued while the agent was running.
       * Called once the current turn's tool results are in agent state and session history.
 diff --git a/dist/core/agent-session.js b/dist/core/agent-session.js
-index d67feeb..f6a4100 100644
+index d67feeb..10c138e 100644
 --- a/dist/core/agent-session.js
 +++ b/dist/core/agent-session.js
 @@ -38,11 +38,11 @@ import { NestedToolCallRunner } from "./nested-tool-calls.js";
@@ -171,13 +187,15 @@ index d67feeb..f6a4100 100644
  import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.js";
  import { addUsageToTotals, combineUsage, createUsageTotals } from "./usage-totals.js";
  import { findLatestResponse, getBranchSelection, getVirtualModelState, isVirtualModel, VIRTUAL_MODEL_STATE_ENTRY, } from "./virtual-models.js";
-@@ -118,10 +118,15 @@ export class AgentSession {
+@@ -118,10 +118,17 @@ export class AgentSession {
      _resolveIdleWait;
      /** Tracks pending steering messages for UI display. Removed when delivered. */
      _steeringMessages = [];
      /** Tracks pending follow-up messages for UI display. Removed when delivered. */
      _followUpMessages = [];
 +    _inputIdsByMessage = new WeakMap();
++    /** Maps each active tool before it is declared and executed; see `setToolTransform`. */
++    _toolTransform;
 +    _unansweredInputIds = new Set();
 +    _requestInputIds = [];
 +    _inputResponse;
@@ -187,7 +205,7 @@ index d67feeb..f6a4100 100644
      /** Messages queued to be included with the next user prompt as context ("asides"). */
      _pendingNextTurnMessages = [];
      /** Context-only custom messages queued during a run, flushed once the current turn's tool results are in. */
-@@ -486,10 +491,11 @@ export class AgentSession {
+@@ -486,10 +493,11 @@ export class AgentSession {
          return { ...context, messages: this.sessionManager.buildSessionProjection().messages };
      }
      _installAgentRequestProjection() {
@@ -199,7 +217,7 @@ index d67feeb..f6a4100 100644
              const prepare = async () => {
                  const projection = this.sessionManager.buildSessionProjection();
                  const canonicalContext = {
-@@ -581,10 +587,13 @@ export class AgentSession {
+@@ -581,10 +589,13 @@ export class AgentSession {
              const previousDecision = await previousFinishTurn?.(turn, signal);
              if (previousDecision?.action === "end")
                  return previousDecision;
@@ -213,7 +231,7 @@ index d67feeb..f6a4100 100644
      }
      _installAgentNextTurnRefresh() {
          const previousPrepareNextTurnWithContext = this.agent.prepareNextTurnWithContext ??
-@@ -707,12 +716,12 @@ export class AgentSession {
+@@ -707,12 +718,12 @@ export class AgentSession {
          }
      }
      _emitQueueUpdate() {
@@ -228,7 +246,7 @@ index d67feeb..f6a4100 100644
      async _emitSessionCompactFailed(event) {
          if (this._extensionRunner.hasHandlers("session_compact_failed")) {
              await this._extensionRunner.emit({ type: "session_compact_failed", ...event });
-@@ -739,10 +748,11 @@ export class AgentSession {
+@@ -739,10 +750,11 @@ export class AgentSession {
          this._cacheWarmer?.onAgentSettled();
          this._isAgentRunActive = false;
          this._isEmittingAgentSettled = true;
@@ -240,7 +258,7 @@ index d67feeb..f6a4100 100644
          }
          finally {
              this._isEmittingAgentSettled = false;
-@@ -783,20 +793,19 @@ export class AgentSession {
+@@ -783,20 +795,19 @@ export class AgentSession {
          }
          // When a user message starts, check if it's from either queue and remove it BEFORE emitting
          // This ensures the UI sees the updated queue state
@@ -263,7 +281,7 @@ index d67feeb..f6a4100 100644
                      this._emitQueueUpdate();
                  }
              }
-@@ -823,15 +832,19 @@ export class AgentSession {
+@@ -823,15 +834,19 @@ export class AgentSession {
                  event.message.role === "assistant" ||
                  event.message.role === "toolResult") {
                  // Regular LLM message - persist as SessionMessageEntry
@@ -284,7 +302,7 @@ index d67feeb..f6a4100 100644
                      this._overflowRecoveryAttempted = false;
                  }
                  // Reset retry counter immediately on successful assistant response
-@@ -1153,10 +1166,11 @@ export class AgentSession {
+@@ -1153,10 +1168,11 @@ export class AgentSession {
      /**
       * Get all configured tools with name, description, parameter schema, prompt guidelines, and source metadata.
       */
@@ -296,7 +314,37 @@ index d67feeb..f6a4100 100644
              parameters: definition.parameters,
              promptGuidelines: definition.promptGuidelines,
              exposure: this._getToolExposure(definition.name),
-@@ -1386,12 +1400,16 @@ export class AgentSession {
+@@ -1173,10 +1189,14 @@ export class AgentSession {
+      * Set active tools by name.
+      * Only tools in the registry can be enabled. Unknown and hidden tool names are ignored.
+      * Also rebuilds the system prompt to reflect the new tool set.
+      * Changes take effect on the next agent turn.
+      */
++    setToolTransform(transform) {
++        this._toolTransform = transform;
++        this._applyToolLoadout(this.getActiveToolNames());
++    }
+     setActiveToolsByName(toolNames) {
+         const previous = this.getActiveToolNames();
+         this._setActiveTools(toolNames);
+         // A loadout that deactivates a tool replaces the restored one, whose pending tools are dropped.
+         // One that only adds tools, like activating tool_search, keeps them.
+@@ -1237,11 +1257,13 @@ export class AgentSession {
+     _applyToolLoadout(toolNames) {
+         const requested = new Set(toolNames);
+         const kept = this.getActiveToolNames().filter((name) => requested.has(name));
+         const tools = [...new Set([...kept, ...requested])].flatMap((name) => {
+             const tool = this._toolRegistry.get(name);
+-            return tool && this._getToolExposure(name) !== "hidden" && this._isActivatable(name) ? [tool] : [];
++            return tool && this._getToolExposure(name) !== "hidden" && this._isActivatable(name)
++                ? [this._toolTransform ? this._toolTransform(tool) : tool]
++                : [];
+         });
+         const hooks = tools.flatMap((tool) => {
+             const entry = this._toolDefinitions.get(tool.name);
+             return entry?.definition.prepareLoadout ? [entry] : [];
+         });
+@@ -1386,12 +1408,16 @@ export class AgentSession {
       */
      _preparePromptAndToolLoadout(options, messages = this.agent.state.messages) {
          options.selectedTools = this._applyToolLoadout(options.selectedTools).map((tool) => tool.name);
@@ -315,7 +363,7 @@ index d67feeb..f6a4100 100644
       * Send a forced prompt as the provider's leading system prompt without recording it.
       *
       * A `before_agent_start` handler that returns `systemPrompt` needs that exact text at the
-@@ -1482,16 +1500,16 @@ export class AgentSession {
+@@ -1482,16 +1508,16 @@ export class AgentSession {
       * Start a run from a user or custom message. The session counts as busy from here on, so
       * messages sent while before_agent_start handlers run are queued into this run instead of
       * starting another, and an abort requested meanwhile aborts the run as soon as it exists.
@@ -334,7 +382,7 @@ index d67feeb..f6a4100 100644
              this._isAgentRunActive = false;
              this._flushPendingBashMessages();
              this._flushPendingCustomMessages();
-@@ -1513,17 +1531,19 @@ export class AgentSession {
+@@ -1513,17 +1539,19 @@ export class AgentSession {
              await this.agent.prompt(messages);
              while (!this._agentRunAbortRequested) {
                  if (await this._handlePostAgentRun()) {
@@ -354,7 +402,7 @@ index d67feeb..f6a4100 100644
          }
          finally {
              if (this._agentRunAbortRequested)
-@@ -1539,11 +1559,11 @@ export class AgentSession {
+@@ -1539,11 +1567,11 @@ export class AgentSession {
       * Prepare a run and return its starting messages: compact first when needed, emit
       * before_agent_start, apply the run's prompt options and tool loadout, and build the starting
       * message followed by pending nextTurn messages (consumed here) and handler messages, with a
@@ -367,7 +415,7 @@ index d67feeb..f6a4100 100644
          const lastAssistant = this._findLastAssistantMessage();
          if (lastAssistant) {
              await this._checkCompaction(lastAssistant, false);
-@@ -1564,15 +1584,11 @@ export class AgentSession {
+@@ -1564,15 +1592,11 @@ export class AgentSession {
          else {
              // Normalize images after before_agent_start so extension-driven model selection
              // determines the resize profile used for the request and history.
@@ -384,7 +432,7 @@ index d67feeb..f6a4100 100644
          messages.push(...this._pendingNextTurnMessages);
          this._pendingNextTurnMessages = [];
          for (const msg of result.messages) {
-@@ -1700,11 +1716,11 @@ export class AgentSession {
+@@ -1700,11 +1724,11 @@ export class AgentSession {
          const expandPromptTemplates = options?.expandPromptTemplates ?? true;
          const preflightResult = options?.preflightResult;
          // Handle extension commands first (execute immediately, even during streaming)
@@ -397,7 +445,7 @@ index d67feeb..f6a4100 100644
                  preflightResult?.("handled");
                  return;
              }
-@@ -1721,11 +1737,11 @@ export class AgentSession {
+@@ -1721,11 +1745,11 @@ export class AgentSession {
          }
          finally {
              this._promptPreflightCount--;
@@ -410,7 +458,7 @@ index d67feeb..f6a4100 100644
       * Run input hooks, expand templates, queue while streaming, and validate model and auth.
       * Returns the run trigger, or undefined when the prompt was handled or queued.
       */
-@@ -1733,10 +1749,11 @@ export class AgentSession {
+@@ -1733,10 +1757,11 @@ export class AgentSession {
          const expandPromptTemplates = options?.expandPromptTemplates ?? true;
          const preflightResult = options?.preflightResult;
          // Emit input event for extension interception (before skill/template expansion)
@@ -422,7 +470,7 @@ index d67feeb..f6a4100 100644
          }
          const { text: currentText, images: currentImages } = processedInput;
          // Expand skill commands (/skill:name args) and prompt templates (/template args)
-@@ -1749,14 +1766,14 @@ export class AgentSession {
+@@ -1749,14 +1774,14 @@ export class AgentSession {
          if (this.isStreaming) {
              if (!options?.streamingBehavior) {
                  throw new Error("Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.");
@@ -439,7 +487,7 @@ index d67feeb..f6a4100 100644
              return undefined;
          }
          // Validate model
-@@ -1777,11 +1794,11 @@ export class AgentSession {
+@@ -1777,11 +1802,11 @@ export class AgentSession {
          return { messageType: "user", prompt: expandedText, images: currentImages };
      }
      /**
@@ -452,7 +500,7 @@ index d67feeb..f6a4100 100644
          const commandName = spaceIndex === -1 ? text.slice(1) : text.slice(1, spaceIndex);
          const args = spaceIndex === -1 ? "" : text.slice(spaceIndex + 1);
          const command = this._extensionRunner.getCommand(commandName);
-@@ -1789,21 +1806,60 @@ export class AgentSession {
+@@ -1789,21 +1814,60 @@ export class AgentSession {
              return false;
          // Get command context from extension runner (includes session control methods)
          const ctx = this._extensionRunner.createCommandContext();
@@ -515,7 +563,7 @@ index d67feeb..f6a4100 100644
       * Expand skill commands (/skill:name args) to their full content.
       * Returns the expanded text, or the original text if not a skill command or skill not found.
       * Emits errors via extension runner if file read fails.
-@@ -1831,24 +1887,26 @@ export class AgentSession {
+@@ -1831,24 +1895,26 @@ export class AgentSession {
                  error: err instanceof Error ? err.message : String(err),
              });
              return text; // Return original on error
@@ -546,7 +594,7 @@ index d67feeb..f6a4100 100644
      }
      /**
       * Queue a steering message while the agent is running.
-@@ -1858,52 +1916,54 @@ export class AgentSession {
+@@ -1858,52 +1924,54 @@ export class AgentSession {
       * @param images Optional image attachments to include with the message
       * @param options Input source; defaults to interactive
       * @throws Error if text is an extension command
@@ -619,7 +667,7 @@ index d67feeb..f6a4100 100644
      async _normalizeQueuedMessageImages(message) {
          if (typeof message.content === "string")
              return;
-@@ -1940,10 +2000,11 @@ export class AgentSession {
+@@ -1940,10 +2008,11 @@ export class AgentSession {
       * - Not streaming + no trigger: appends to state/session, no turn
       *
       * @param message Custom message with customType, content, display, details
@@ -631,7 +679,7 @@ index d67feeb..f6a4100 100644
          const appMessage = {
              role: "custom",
              customType: message.customType,
-@@ -1951,10 +2012,12 @@ export class AgentSession {
+@@ -1951,10 +2020,12 @@ export class AgentSession {
              content: message.content ?? [],
              display: message.display,
              details: message.details,
@@ -644,7 +692,7 @@ index d67feeb..f6a4100 100644
          }
          else if (this.isStreaming && options?.triggerTurn !== false) {
              if (options?.deliverAs === "followUp") {
-@@ -1981,14 +2044,15 @@ export class AgentSession {
+@@ -1981,14 +2052,15 @@ export class AgentSession {
          else {
              this._appendCustomMessage(appMessage);
          }
@@ -661,7 +709,7 @@ index d67feeb..f6a4100 100644
       * Append custom messages queued while the agent was running.
       * Called once the current turn's tool results are in agent state and session history.
       */
-@@ -2042,12 +2106,12 @@ export class AgentSession {
+@@ -2042,12 +2114,12 @@ export class AgentSession {
       * Clear all queued messages and return them.
       * Useful for restoring to editor when user aborts.
       * @returns Object with steering and followUp arrays
@@ -676,7 +724,7 @@ index d67feeb..f6a4100 100644
          this.agent.clearAllQueues();
          this._emitQueueUpdate();
          return { steering, followUp };
-@@ -2056,15 +2120,15 @@ export class AgentSession {
+@@ -2056,15 +2128,15 @@ export class AgentSession {
      get pendingMessageCount() {
          return this._steeringMessages.length + this._followUpMessages.length;
      }
@@ -694,7 +742,7 @@ index d67feeb..f6a4100 100644
          return this._resourceLoader;
      }
      /**
-@@ -2092,16 +2156,18 @@ export class AgentSession {
+@@ -2092,16 +2164,18 @@ export class AgentSession {
      // Model Management
      // =========================================================================
      async _emitModelSelect(nextModel, previousModel, source) {
