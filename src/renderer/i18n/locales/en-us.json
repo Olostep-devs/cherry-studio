@@ -1588,6 +1588,8 @@
   "error.originalError": "Original Error",
   "error.originalMessage": "Original Message",
   "error.parameter": "Parameter",
+  "error.pi_session_identity_ambiguous": "Start a new task in Work; Pi cannot open this session.",
+  "error.pi_session_identity_ambiguous_detail": "Multiple paths match this Pi session identity. Pi will not choose one automatically.",
   "error.prompt": "Prompt",
   "error.provider": "Provider",
   "error.providerId": "Provider ID",

@@ -1588,6 +1588,8 @@
   "error.originalError": "Ursprünglicher Fehler",
   "error.originalMessage": "Ursprüngliche Nachricht",
   "error.parameter": "Parameter",
+  "error.pi_session_identity_ambiguous": "Starten Sie eine neue Aufgabe in Work; Pi kann diese Sitzung nicht öffnen.",
+  "error.pi_session_identity_ambiguous_detail": "Mehrere Pfade passen zu dieser Pi-Sitzungsidentität. Pi wählt nicht automatisch einen davon aus.",
   "error.prompt": "Prompt",
   "error.provider": "Anbieter",
   "error.providerId": "Anbieter-ID",
