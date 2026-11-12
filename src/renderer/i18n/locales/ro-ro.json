@@ -1588,6 +1588,8 @@
   "error.originalError": "Eroare originală",
   "error.originalMessage": "Mesaj original",
   "error.parameter": "Parametru",
+  "error.pi_session_identity_ambiguous": "Începeți o sarcină nouă în Work; Pi nu poate deschide această sesiune.",
+  "error.pi_session_identity_ambiguous_detail": "Mai multe căi corespund acestei identități de sesiune Pi. Pi nu va alege automat una dintre ele.",
   "error.prompt": "Prompt",
   "error.provider": "Furnizor",
   "error.providerId": "ID furnizor",
