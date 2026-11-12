@@ -1588,6 +1588,8 @@
   "error.originalError": "原錯誤",
   "error.originalMessage": "原始訊息",
   "error.parameter": "參數",
+  "error.pi_session_identity_ambiguous": "請在 Work 中建立新任務；Pi 無法開啟此工作階段。",
+  "error.pi_session_identity_ambiguous_detail": "多個路徑符合此 Pi 工作階段身分。Pi 不會自動選擇其中一個。",
   "error.prompt": "提示詞",
   "error.provider": "供應商",
   "error.providerId": "供應商 ID",

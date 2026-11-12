@@ -1588,6 +1588,8 @@
   "error.originalError": "原错误",
   "error.originalMessage": "原消息",
   "error.parameter": "参数",
+  "error.pi_session_identity_ambiguous": "请在 Work 中新建任务；Pi 无法打开此会话。",
+  "error.pi_session_identity_ambiguous_detail": "多个路径匹配此 Pi 会话身份。Pi 不会自动选择其中一个。",
   "error.prompt": "提示词",
   "error.provider": "提供商",
   "error.providerId": "提供商 ID",
