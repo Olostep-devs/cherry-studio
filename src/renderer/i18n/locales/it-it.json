@@ -1588,6 +1588,8 @@
   "error.originalError": "Errore originale",
   "error.originalMessage": "Messaggio originale",
   "error.parameter": "Parametro",
+  "error.pi_session_identity_ambiguous": "Avvia una nuova attività in Work; Pi non può aprire questa sessione.",
+  "error.pi_session_identity_ambiguous_detail": "Più percorsi corrispondono a questa identità di sessione Pi. Pi non ne sceglierà uno automaticamente.",
   "error.prompt": "Prompt",
   "error.provider": "Fornitore",
   "error.providerId": "ID fornitore",

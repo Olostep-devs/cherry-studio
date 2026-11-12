@@ -1588,6 +1588,8 @@
   "error.originalError": "Erreur d'origine",
   "error.originalMessage": "message original",
   "error.parameter": "paramètre",
+  "error.pi_session_identity_ambiguous": "Démarrez une nouvelle tâche dans Work ; Pi ne peut pas ouvrir cette session.",
+  "error.pi_session_identity_ambiguous_detail": "Plusieurs chemins correspondent à cet identifiant de session Pi. Pi ne choisira pas automatiquement l’un d’eux.",
   "error.prompt": "mot-clé",
   "error.provider": "fournisseur",
   "error.providerId": "ID du fournisseur",
